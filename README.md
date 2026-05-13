@@ -45,15 +45,17 @@ pnpm scrape           # runs the scraper once, exits with stats
 
 ---
 
-## Docker path (one command, scaffolded)
+## Docker path (one command)
 
 ```bash
 docker compose up --build
 ```
 
-Brings up `api` (:4000) + `web` (:3000), runs `prisma migrate deploy` on boot, mounts a persistent `data` volume for SQLite. The first `--build` will pull the Playwright base image (~1 GB) and is slow.
+Brings up `api` (:4000) + `web` (:3000), runs `prisma migrate deploy` on boot, mounts a persistent `data` volume for SQLite. The first `--build` pulls the Playwright base image (~600 MB) and takes 5–10 minutes total; subsequent builds are seconds.
 
-> ⚠️ The Docker path is scaffolded but **was not run end-to-end in the build session**. The verified-working flow is the local one above. If `docker compose` fails out of the box, fall back to local.
+The first time you open `http://localhost:3000` the DB is empty (fresh volume). Click **Trigger scrape** and the in-container scraper will populate it.
+
+> Verified end-to-end in this build session: container healthcheck passes, `/promotions` serves data after a scrape, and `POST /scrape` spawns the scraper inside the api container against the real source site. Four real Docker bugs surfaced during verification — see the `fix(docker)` commit for the post-mortem.
 
 ---
 
@@ -156,4 +158,4 @@ What I did exercise manually:
 - **Scrape jobs are in-memory.** Restarting the API loses job history. The DB rows persist, but `GET /scrape/jobs/:id` will 404 across restarts. Production would back this with a real queue.
 - **Brand-specific social links don't exist on this site.** Mall-wide socials live in the footer; per-brand socials aren't surfaced. `socialLinks` is consistently `{}` and `ASSUMPTIONS.md` documents this.
 - **Affiliate-wrapped brand URLs.** Several brands' "Website" link resolves through `track.flexlinkspro.com/…` — we store the displayed URL as-is.
-- **Docker not exercised end-to-end in this session.** See above.
+- **Docker image size.** The api image is ~2.2 GB because Playwright's official base image ships Chromium + system fonts. A `playwright install --with-deps chromium` on plain `node:20-alpine` would be smaller but trades a long runtime install for a smaller image; for the takehome the trade-off goes the other way.
