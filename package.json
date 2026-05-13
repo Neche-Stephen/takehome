@@ -1,0 +1,22 @@
+{
+  "name": "promotions-aggregator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scrapes promotions from a single mall portal, persists them, serves them via a typed REST API, and renders a UI.",
+  "packageManager": "pnpm@9.5.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "dev": "pnpm --parallel --filter=\"./apps/*\" dev",
+    "dev:api": "pnpm --filter @app/api dev",
+    "dev:web": "pnpm --filter @app/web dev",
+    "scrape": "pnpm --filter @app/scraper start",
+    "db:generate": "pnpm --filter @app/db generate",
+    "db:migrate": "pnpm --filter @app/db migrate",
+    "db:reset": "pnpm --filter @app/db reset",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint"
+  }
+}
