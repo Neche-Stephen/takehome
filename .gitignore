@@ -1,0 +1,50 @@
+# Brief — kept locally, not tracked
+takehome-brief.pdf
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+
+# Env files (use .env.example as the template)
+.env
+.env.local
+.env.*.local
+
+# Database (SQLite)
+*.db
+*.db-journal
+data/*.db
+prisma/dev.db*
+
+# Prisma client (regenerated)
+**/node_modules/.prisma/
+
+# Playwright
+playwright-report/
+test-results/
+.playwright/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Caches
+.turbo/
+.cache/
+
+# Scrape probe artifacts (local-only experimentation)
+/tmp/scrape-probe/
