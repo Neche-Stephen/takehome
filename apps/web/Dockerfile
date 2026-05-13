@@ -13,14 +13,14 @@ WORKDIR /app
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY tsconfig.base.json ./
+# Same approach as apps/api/Dockerfile: copy the real package.json for every
+# workspace so --frozen-lockfile can verify the lockfile. Source code is not
+# copied yet, so code-only changes don't bust this layer.
 COPY packages/shared/package.json ./packages/shared/
+COPY packages/db/package.json ./packages/db/
+COPY apps/api/package.json ./apps/api/
+COPY apps/scraper/package.json ./apps/scraper/
 COPY apps/web/package.json ./apps/web/
-# Stubs for workspace packages the web app doesn't depend on (pnpm requires
-# every workspace entry from pnpm-workspace.yaml to exist).
-RUN mkdir -p packages/db apps/api apps/scraper \
- && echo '{"name":"@app/db","version":"0.1.0","private":true}' > packages/db/package.json \
- && echo '{"name":"@app/api","version":"0.1.0","private":true}' > apps/api/package.json \
- && echo '{"name":"@app/scraper","version":"0.1.0","private":true}' > apps/scraper/package.json
 
 RUN pnpm install --frozen-lockfile --filter @app/web...
 

@@ -3,7 +3,12 @@
 # Playwright + Chromium. The official Playwright image bundles a matching
 # Chromium build, sparing us a "playwright install" at startup and the
 # version-skew bugs that come with mismatched API and browser versions.
-FROM mcr.microsoft.com/playwright:v1.46.0-jammy AS base
+#
+# IMPORTANT: keep this image version in lockstep with the playwright npm
+# package version that resolves into pnpm-lock.yaml. Currently 1.60.0.
+# When you bump the npm package, bump this tag in the same commit, or the
+# scraper will fail at runtime with "Executable doesn't exist at /ms-playwright/...".
+FROM mcr.microsoft.com/playwright:v1.60.0-jammy AS base
 
 # Important: do NOT set NODE_ENV=production here. pnpm install honors that
 # and skips devDependencies — but tsx, prisma CLI, and the Next.js build
@@ -21,13 +26,16 @@ WORKDIR /app
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY tsconfig.base.json ./
+# Copy the real package.json files (not stubs) for every workspace, including
+# ones this image doesn't run. pnpm --frozen-lockfile verifies that each
+# workspace's package.json still matches its lockfile entry, and stubs fail
+# that check. Source code isn't copied yet, so a code-only change still hits
+# this cached layer.
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/db/package.json ./packages/db/
 COPY apps/api/package.json ./apps/api/
 COPY apps/scraper/package.json ./apps/scraper/
-# Web isn't needed for the API image, but pnpm requires every workspace pkg
-# referenced from pnpm-workspace.yaml to exist. We give it an empty stub.
-RUN mkdir -p apps/web && echo '{"name":"@app/web","version":"0.1.0","private":true}' > apps/web/package.json
+COPY apps/web/package.json ./apps/web/
 
 RUN pnpm install --frozen-lockfile \
     --filter @app/api... \
@@ -49,6 +57,13 @@ RUN pnpm --filter @app/db exec prisma generate
 # -----------------------------------------------------------------------------
 FROM base AS runtime
 COPY --from=build /app /app
+
+# The scraper's start script (apps/scraper/package.json) uses tsx's
+# `--env-file=../../.env` flag so the standalone CLI (`pnpm scrape`) works on
+# a fresh clone. In the container, env vars come from compose — there's no
+# .env file. Drop an empty one so the flag is satisfied without overriding
+# anything; compose's env still takes effect.
+RUN touch /app/.env
 
 # Set production *after* install, so tsx / prisma CLI / etc. from devDeps are
 # present but the API process itself runs with NODE_ENV=production.
