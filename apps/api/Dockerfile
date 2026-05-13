@@ -5,9 +5,11 @@
 # version-skew bugs that come with mismatched API and browser versions.
 FROM mcr.microsoft.com/playwright:v1.46.0-jammy AS base
 
+# Important: do NOT set NODE_ENV=production here. pnpm install honors that
+# and skips devDependencies — but tsx, prisma CLI, and the Next.js build
+# toolchain are all devDeps. We set NODE_ENV in the runtime stage only.
 ENV PNPM_HOME=/pnpm \
-    PATH=/pnpm:$PATH \
-    NODE_ENV=production
+    PATH=/pnpm:$PATH
 RUN corepack enable && corepack prepare pnpm@9.5.0 --activate
 
 WORKDIR /app
@@ -48,13 +50,16 @@ RUN pnpm --filter @app/db exec prisma generate
 FROM base AS runtime
 COPY --from=build /app /app
 
-# SQLite lives in /data — mounted as a volume in compose. The Prisma client
-# resolves "file:" paths relative to packages/db/prisma/; the env var below
-# tells it to look at /data/dev.db instead.
+# Set production *after* install, so tsx / prisma CLI / etc. from devDeps are
+# present but the API process itself runs with NODE_ENV=production.
+ENV NODE_ENV=production
+# SQLite lives in /data — mounted as a volume in compose. We override
+# DATABASE_URL via env so the absolute "file:" path doesn't depend on Prisma's
+# "relative to schema.prisma" path resolution.
 ENV DATABASE_URL=file:/data/dev.db
 ENV API_PORT=4000
 EXPOSE 4000
 
-# tsx is already in workspace deps (devDep of @app/api), but in production we
-# could compile to JS. For takehome simplicity we run TS directly.
+# tsx is in devDeps; we kept it because for takehome simplicity we run TS
+# directly rather than adding a tsc build step.
 CMD ["pnpm", "--filter", "@app/api", "exec", "tsx", "src/index.ts"]

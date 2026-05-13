@@ -34,7 +34,10 @@ COPY apps/web ./apps/web
 # next build needs the API_URL at build time only for the server bundle that's
 # not statically rendered. We bake a placeholder; runtime env overrides.
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN pnpm --filter @app/web build
+# Bypass the package.json 'build' script (which wraps `next build` in
+# dotenv-cli pointing at root .env). In the container the env vars come
+# from compose, so dotenv-cli would only complicate things.
+RUN pnpm --filter @app/web exec next build
 
 # -----------------------------------------------------------------------------
 # Runtime
@@ -45,4 +48,6 @@ ENV NODE_ENV=production \
     PORT=3000
 COPY --from=build /app /app
 EXPOSE 3000
-CMD ["pnpm", "--filter", "@app/web", "start"]
+# Skip the package.json `start` script for the same reason as `build` above
+# — env vars come from compose, not a root .env file.
+CMD ["pnpm", "--filter", "@app/web", "exec", "next", "start"]

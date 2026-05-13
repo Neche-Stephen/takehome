@@ -64,7 +64,12 @@ export default async function Home({ searchParams }: PageProps) {
       <div className="mt-4">
         {apiError && <ApiErrorBanner message={apiError} />}
 
-        {!apiError && promosPage && promosPage.items.length === 0 && <EmptyState />}
+        {!apiError && promosPage && promosPage.items.length === 0 && (
+          <EmptyState
+            isFiltered={Boolean(search ?? startDate ?? endDate)}
+            total={promosPage.total}
+          />
+        )}
 
         {!apiError && promosPage && promosPage.items.length > 0 && (
           view === "brand" ? (
@@ -129,14 +134,52 @@ function GroupedByBrand({
   );
 }
 
-function EmptyState() {
+function EmptyState({
+  isFiltered,
+  total,
+}: {
+  isFiltered: boolean;
+  total: number;
+}) {
+  // Three cases:
+  //  1. DB is empty (total === 0 && no filter): the first-run experience on a
+  //     fresh clone. Loud amber callout pointing at Trigger scrape.
+  //  2. Filters matched nothing (total === 0 && filter set): generic, says
+  //     "broaden filters".
+  //  3. Paged past the end (total > 0 && items.length === 0): we still get
+  //     here; show generic empty-state. Rare edge.
+  const dbEmpty = total === 0 && !isFiltered;
+
+  if (dbEmpty) {
+    return (
+      <div className="rounded-lg border border-dashed border-amber-300 bg-amber-50 p-8 text-center dark:border-amber-900 dark:bg-amber-950/40">
+        <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+          The database is empty — no promotions have been scraped yet.
+        </p>
+        <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+          Click <strong>Trigger scrape</strong> in the top-right to fetch live
+          data from{" "}
+          <code className="rounded bg-amber-100 px-1 dark:bg-amber-900/50">
+            thepromenadeshopsatbriargate.com
+          </code>
+          . The scrape walks ~70 pages with a polite 1.5 s delay between
+          requests (see <code>DESIGN.md</code>), so this takes about 3 minutes
+          the first time. The button shows live progress while it runs and
+          this page will refresh on its own when the data lands.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="rounded-lg border border-dashed border-black/10 bg-white p-8 text-center dark:border-white/10 dark:bg-neutral-900">
-      <p className="text-sm text-neutral-600 dark:text-neutral-400">
-        No promotions match these filters.
+      <p className="text-sm font-medium text-neutral-700 dark:text-neutral-200">
+        {isFiltered ? "No promotions match these filters." : "No promotions on this page."}
       </p>
       <p className="mt-1 text-xs text-neutral-500">
-        Try clearing filters, or trigger a fresh scrape if the DB is empty.
+        {isFiltered
+          ? "Clear the search or date range to broaden the results."
+          : "Try going back to page 1."}
       </p>
     </div>
   );
