@@ -14,3 +14,4 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 export type { Brand as DbBrand, Promotion as DbPromotion } from "@prisma/client";
+export { Prisma } from "@prisma/client";
