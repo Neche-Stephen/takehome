@@ -1,0 +1,53 @@
+# One command brings up the whole stack:
+#   docker compose up --build
+#
+# Layout:
+#   - api: Express + spawned Playwright scraper. Talks to SQLite on /data.
+#   - web: Next.js. Server-side fetches the API via the docker network;
+#          the browser hits the published localhost port.
+#   - data volume: persists SQLite across container rebuilds.
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: promotions-api:latest
+    ports:
+      - "4000:4000"
+    environment:
+      DATABASE_URL: file:/data/dev.db
+      API_PORT: "4000"
+      SCRAPER_REQUEST_DELAY_MS: "1500"
+      SCRAPER_TIMEOUT_MS: "20000"
+    volumes:
+      - data:/data
+    # Apply pending migrations before starting. `migrate deploy` is non-interactive
+    # and safe to run on every boot; it's a no-op when the DB is current.
+    command: >
+      sh -c "pnpm --filter @app/db exec prisma migrate deploy &&
+             pnpm --filter @app/api exec tsx src/index.ts"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:4000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: promotions-web:latest
+    ports:
+      - "3000:3000"
+    environment:
+      # Server-side fetches (inside the docker network) hit the api service by name.
+      API_URL: http://api:4000
+      # Browser-side fetches go to the published localhost port.
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  data:
