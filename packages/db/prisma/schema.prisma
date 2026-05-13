@@ -1,0 +1,55 @@
+// Prisma schema. Mirrors packages/shared/src/schemas.ts.
+// Why normalized: see DESIGN.md §3.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Brand {
+  // Site-assigned store ID (e.g. "1035969"). Stable across re-scrapes.
+  id                  String   @id
+  name                String
+  sourceUrl           String   @unique
+  websiteUrl          String?
+  // Hours and socialLinks are JSON-serialized in SQLite. Validated against the
+  // shared Zod schema at the boundary (scraper write, API read) so the typed
+  // contract still holds.
+  hoursJson           String   @default("[]")
+  socialLinksJson     String   @default("{}")
+  // Set when the brand-page fetch failed during a scrape; null otherwise.
+  brandFetchFailedAt  DateTime?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  promotions  Promotion[]
+}
+
+model Promotion {
+  // Site-assigned deal ID (e.g. "3158877"). Stable across re-scrapes.
+  id            String   @id
+  name          String
+  description   String?
+  imageUrl      String?
+  startsAt      DateTime?
+  endsAt        DateTime?
+  sourceUrl     String   @unique
+  sourcePortal  String
+  scrapedAt     DateTime
+
+  brandId       String
+  brand         Brand    @relation(fields: [brandId], references: [id])
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Indexes for the search/filter combos GET /promotions supports.
+  @@index([brandId])
+  @@index([startsAt])
+  @@index([endsAt])
+}
