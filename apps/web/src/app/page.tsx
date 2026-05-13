@@ -1,65 +1,157 @@
-import Image from "next/image";
+import { getBrands, getPromotions, ApiClientError } from "@/lib/api";
+import { Filters } from "@/components/Filters";
+import { PromotionCard } from "@/components/PromotionCard";
+import { BrandHeader } from "@/components/BrandHeader";
+import { Pagination } from "@/components/Pagination";
+import { ScrapeButton } from "@/components/ScrapeButton";
+import type { Promotion, BrandWithCount } from "@app/shared";
 
-export default function Home() {
+interface PageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+function first(v: string | string[] | undefined): string | undefined {
+  if (Array.isArray(v)) return v[0];
+  return v;
+}
+
+export default async function Home({ searchParams }: PageProps) {
+  const sp = await searchParams;
+  const search = first(sp.search);
+  const startDate = first(sp.startDate);
+  const endDate = first(sp.endDate);
+  const view = first(sp.view) === "brand" ? "brand" : "list";
+  const page = Math.max(1, Number(first(sp.page) ?? 1) || 1);
+  const pageSize = view === "brand" ? 100 : 12;
+
+  let promosPage: Awaited<ReturnType<typeof getPromotions>> | null = null;
+  let brands: BrandWithCount[] = [];
+  let apiError: string | null = null;
+
+  try {
+    const [p, b] = await Promise.all([
+      getPromotions({ search, startDate, endDate, page, pageSize }),
+      view === "brand" ? getBrands() : Promise.resolve([] as BrandWithCount[]),
+    ]);
+    promosPage = p;
+    brands = b;
+  } catch (e) {
+    apiError =
+      e instanceof ApiClientError
+        ? `API ${e.status}: ${e.message}`
+        : e instanceof Error
+          ? e.message
+          : "Unknown API error";
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+      <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">
+            Promotions
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">
+            The Promenade Shops at Briargate ·{" "}
+            {promosPage ? `${promosPage.total} total` : "loading…"}
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+        <ScrapeButton />
+      </header>
+
+      <Filters />
+
+      <div className="mt-4">
+        {apiError && <ApiErrorBanner message={apiError} />}
+
+        {!apiError && promosPage && promosPage.items.length === 0 && <EmptyState />}
+
+        {!apiError && promosPage && promosPage.items.length > 0 && (
+          view === "brand" ? (
+            <GroupedByBrand promotions={promosPage.items} brands={brands} />
+          ) : (
+            <>
+              <ListView promotions={promosPage.items} />
+              <Pagination page={promosPage.page} totalPages={promosPage.totalPages} />
+            </>
+          )
+        )}
+      </div>
+    </main>
+  );
+}
+
+function ListView({ promotions }: { promotions: Promotion[] }) {
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {promotions.map((p) => (
+        <PromotionCard key={p.id} promotion={p} />
+      ))}
+    </div>
+  );
+}
+
+function GroupedByBrand({
+  promotions,
+  brands,
+}: {
+  promotions: Promotion[];
+  brands: BrandWithCount[];
+}) {
+  const countById = new Map(brands.map((b) => [b.id, b.promotionCount]));
+  // Bucket filtered promotions by brand id (filters apply to the grouped view too).
+  const groups = new Map<string, { brand: Promotion["brand"]; items: Promotion[] }>();
+  for (const p of promotions) {
+    const bucket = groups.get(p.brand.id) ?? { brand: p.brand, items: [] };
+    bucket.items.push(p);
+    groups.set(p.brand.id, bucket);
+  }
+  const ordered = Array.from(groups.values()).sort((a, b) =>
+    a.brand.name.localeCompare(b.brand.name),
+  );
+
+  return (
+    <div className="flex flex-col gap-8">
+      {ordered.map(({ brand, items }) => (
+        <section key={brand.id} className="flex flex-col gap-3">
+          <BrandHeader
+            brand={brand}
+            promotionCount={countById.get(brand.id) ?? items.length}
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {items.map((p) => (
+              <PromotionCard key={p.id} promotion={p} hideBrand />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="rounded-lg border border-dashed border-black/10 bg-white p-8 text-center dark:border-white/10 dark:bg-neutral-900">
+      <p className="text-sm text-neutral-600 dark:text-neutral-400">
+        No promotions match these filters.
+      </p>
+      <p className="mt-1 text-xs text-neutral-500">
+        Try clearing filters, or trigger a fresh scrape if the DB is empty.
+      </p>
+    </div>
+  );
+}
+
+function ApiErrorBanner({ message }: { message: string }) {
+  return (
+    <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+      <div className="font-semibold">Couldn&apos;t reach the API</div>
+      <div className="mt-1 text-xs">{message}</div>
+      <div className="mt-2 text-xs text-red-600 dark:text-red-300">
+        Is the API running at{" "}
+        <code>{process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000"}</code>?
+        Try <code>pnpm dev:api</code>.
+      </div>
     </div>
   );
 }
