@@ -128,7 +128,7 @@ What I did exercise manually:
 - Full scrape end-to-end: 39 promotions, 17 brands, 0 skipped, ~175 s
 - POST /scrape → 202 → poll to succeeded; second concurrent POST → 409 with same `jobId`
 - All `GET` endpoints + filter combos (`search`, `brand`, `startDate`, `endDate`, `page`)
-- UI: list, group-by-brand, search, date filter, pagination, trigger-scrape
+- UI: list, group-by-brand, search, date filter, pagination, trigger-scrape, detail page (`/promotions/[id]`) reached via card click, ↗ icon shortcut to the source URL
 
 ---
 

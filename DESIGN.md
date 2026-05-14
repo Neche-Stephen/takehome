@@ -112,5 +112,4 @@ In rough priority order (i.e. what I'd ship next with another 4h):
 3. **Detail-page diffing.** Don't re-fetch detail pages whose `data-start`/`data-end` haven't changed since last scrape.
 4. **Resolve affiliate-wrapped brand URLs** to canonical retailer domains.
 5. **E2E test on a recorded HAR.** Pin a captured copy of `/sales/` + one `/deals/` + one `/stores/` and run the parser against it in CI.
-6. **Detail click-through page in the UI** (called out as bonus, not required).
-7. **Brand-specific socials.** The site doesn't expose per-brand socials; sourcing them would mean enrichment from elsewhere (their site's footer, an external API). Out of scope for the MVP.
+6. **Brand-specific socials.** The site doesn't expose per-brand socials; sourcing them would mean enrichment from elsewhere (their site's footer, an external API). Out of scope for the MVP.
