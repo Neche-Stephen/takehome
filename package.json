@@ -8,8 +8,9 @@
     "node": ">=20"
   },
   "scripts": {
+    "bootstrap": "pnpm install && node -e \"try{require('node:fs').copyFileSync('.env.example','.env',require('node:fs').constants.COPYFILE_EXCL);console.log('created .env from .env.example')}catch{console.log('.env already exists, keeping it')}\" && pnpm db:migrate && pnpm --filter @app/scraper exec playwright install chromium",
     "build": "pnpm -r build",
-    "dev": "pnpm --parallel --filter=\"./apps/*\" dev",
+    "dev": "pnpm --parallel --filter=\"@app/api\" --filter=\"@app/web\" dev",
     "dev:api": "pnpm --filter @app/api dev",
     "dev:web": "pnpm --filter @app/web dev",
     "scrape": "pnpm --filter @app/scraper start",

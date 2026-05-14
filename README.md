@@ -6,56 +6,36 @@ Scrapes promotions from [The Promenade Shops at Briargate](https://www.thepromen
 
 ---
 
-## Prerequisites
+## Quick start
 
-- **Node.js 20+**
-- **pnpm 9+** — `corepack enable && corepack prepare pnpm@9.5.0 --activate`
-- **Docker** (optional, for the containerised path)
+### The canonical path — one command (Docker)
 
-That's it. SQLite is bundled, Playwright manages its own Chromium.
-
----
-
-## Quick start (local, 4 commands)
-
-```bash
-pnpm install                          # install all workspace deps
-cp .env.example .env                  # local config
-pnpm db:migrate                       # apply schema to data/dev.db
-pnpm --filter @app/scraper exec playwright install chromium   # ~300 MB Chromium download (one-time)
-```
-
-Then in two terminals:
-
-```bash
-# Terminal 1 — API
-pnpm dev:api          # http://localhost:4000
-
-# Terminal 2 — Web
-pnpm dev:web          # http://localhost:3000
-```
-
-Open <http://localhost:3000>. On first run the DB is empty — click **Trigger scrape** in the top right. The scrape takes ~3 minutes; the button polls and the page refreshes when done.
-
-You can also scrape from the CLI without the API:
-
-```bash
-pnpm scrape           # runs the scraper once, exits with stats
-```
-
----
-
-## Docker path (one command)
+Prerequisites: **Docker Desktop** running.
 
 ```bash
 docker compose up --build
 ```
 
-Brings up `api` (:4000) + `web` (:3000), runs `prisma migrate deploy` on boot, mounts a persistent `data` volume for SQLite. The first `--build` pulls the Playwright base image (~600 MB) and takes 5–10 minutes total; subsequent builds are seconds.
+That's it. Brings up `api` on `:4000` + `web` on `:3000`, runs `prisma migrate deploy` on boot, mounts a persistent `data` volume for SQLite. First `--build` pulls the Playwright base image (~600 MB) and takes 5–10 minutes; subsequent runs start in seconds and reuse cached layers + DB state.
 
-The first time you open `http://localhost:3000` the DB is empty (fresh volume). Click **Trigger scrape** and the in-container scraper will populate it.
+Open <http://localhost:3000>. The DB starts empty — click **Trigger scrape** in the top-right. The scrape walks ~70 pages with a 1.5 s polite delay (≈3 minutes); the button shows live progress and the page refreshes when the data lands.
 
-> Verified end-to-end in this build session: container healthcheck passes, `/promotions` serves data after a scrape, and `POST /scrape` spawns the scraper inside the api container against the real source site. Four real Docker bugs surfaced during verification — see the `fix(docker)` commit for the post-mortem.
+> Verified end-to-end: container healthcheck passes, `/promotions` serves real data after a scrape, and `POST /scrape` spawns the scraper inside the api container against the real source site. Four Docker bugs surfaced during verification — see commit `fix(docker)` for the post-mortem.
+
+### Alternative — two commands (local, for editing the code)
+
+Prerequisites: **Node 20+**, **pnpm 9+** (`corepack enable && corepack prepare pnpm@9.5.0 --activate`).
+
+```bash
+pnpm bootstrap        # installs deps, copies .env, runs migrations, fetches Chromium
+pnpm dev              # api on :4000 and web on :3000 in parallel
+```
+
+`pnpm bootstrap` is idempotent — safe to re-run after pulling new changes (it'll be a near no-op).
+
+Same first-run experience as Docker: open <http://localhost:3000>, click Trigger scrape.
+
+You can also scrape from the CLI without the API: `pnpm scrape`.
 
 ---
 
