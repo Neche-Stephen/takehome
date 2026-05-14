@@ -145,8 +145,8 @@ export async function runScrape(_opts: ScrapeOptions = {}): Promise<ScrapeJobSta
     // run them in the browser, the helper itself doesn't travel — so we stub it
     // here as a no-op before any page.evaluate() runs.
     await context.addInitScript(() => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (globalThis as any).__name = (fn: unknown) => fn;
+      (globalThis as unknown as { __name: (fn: unknown) => unknown }).__name =
+        (fn) => fn;
     });
     page = await context.newPage();
 
