@@ -20,6 +20,8 @@ That's it. Brings up `api` on `:4000` + `web` on `:3000`, runs `prisma migrate d
 
 Open <http://localhost:3000>. The DB starts empty — click **Trigger scrape** in the top-right. The scrape walks ~70 pages with a 1.5 s polite delay (≈3 minutes); the button shows live progress and the page refreshes when the data lands.
 
+> No `.env` file is required for this path — `docker-compose.yml` sets every env var inline.
+
 > Verified end-to-end: container healthcheck passes, `/promotions` serves real data after a scrape, and `POST /scrape` spawns the scraper inside the api container against the real source site. Four Docker bugs surfaced during verification — see commit `fix(docker)` for the post-mortem.
 
 ### Alternative — two commands (local, for editing the code)
@@ -31,7 +33,7 @@ pnpm bootstrap        # installs deps, copies .env, runs migrations, fetches Chr
 pnpm dev              # api on :4000 and web on :3000 in parallel
 ```
 
-`pnpm bootstrap` is idempotent — safe to re-run after pulling new changes (it'll be a near no-op).
+`pnpm bootstrap` is idempotent — safe to re-run after pulling new changes (it'll be a near no-op). It also handles the `.env` for you (copies `.env.example` if `.env` doesn't exist; leaves an existing `.env` alone), so you never have to `cp` it yourself.
 
 Same first-run experience as Docker: open <http://localhost:3000>, click Trigger scrape.
 
