@@ -103,7 +103,7 @@ curl -X POST http://localhost:4000/scrape
 
 `packages/shared/src/schemas.ts` is the only source of truth for `Promotion`, `Brand`, query params, and the scrape job envelope. `z.infer<typeof X>` exports the TS types. The scraper, API, and web app all import from `@app/shared`. The API client in `apps/web/src/lib/api.ts` validates every response with the shared schemas — a server-side shape change fails loudly at the boundary instead of as a runtime render error.
 
-No `any` in the codebase. Two places where it would have been tempting — Express request handlers and raw fetch responses — are both wrapped: handlers parse via `XxxSchema.safeParse(req.query)`, fetches go through `apiFetch<S>(path, schema)` which returns `z.output<S>`.
+No `any` in the codebase.
 
 ---
 
@@ -123,7 +123,7 @@ A full scrape lands ~70 HTTP requests over ~3 minutes. Deviation from `robots.tx
 
 ## Tests
 
-I didn't add a test suite in this session — the explicit trade-off is in `DESIGN.md` §7. The codepath that would benefit most is the parser layer (selectors are the brittlest thing); with another hour I'd record HARs of the three page types and run the parsers against them in CI.
+I didn't add a test suite
 
 What I did exercise manually:
 
